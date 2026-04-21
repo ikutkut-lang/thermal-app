@@ -1,0 +1,395 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>تحدي تطبيقات انتقال الحرارة - 4 فرق</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Tajawal:wght@400;700&display=swap" rel="stylesheet">
+    <style>
+        body {
+            font-family: 'Tajawal', sans-serif;
+            background: linear-gradient(135deg, #0f172a 0%, #1e3a8a 100%);
+            min-height: 100vh;
+            overflow-x: hidden;
+            color: white;
+        }
+        .card-anim {
+            transition: all 0.3s ease;
+        }
+        .card-anim:hover {
+            transform: scale(1.02);
+        }
+        .score-card {
+            box-shadow: 0 4px 15px rgba(0,0,0,0.3);
+            border-width: 4px;
+        }
+        .feedback-modal {
+            display: none;
+            position: fixed;
+            inset: 0;
+            background: rgba(0,0,0,0.85);
+            justify-content: center;
+            align-items: center;
+            z-index: 100;
+        }
+        .active-turn {
+            ring: 6px solid #fbbf24;
+            transform: scale(1.05);
+        }
+        .category-item {
+            cursor: pointer;
+            transition: all 0.2s;
+        }
+        .category-item:hover:not(.disabled) {
+            background-color: rgba(255, 255, 255, 0.2);
+            transform: translateY(-2px);
+        }
+        .disabled {
+            opacity: 0.5;
+            cursor: not-allowed;
+            filter: grayscale(1);
+        }
+        .sound-toggle {
+            position: fixed;
+            bottom: 20px;
+            left: 20px;
+            z-index: 50;
+            background: rgba(0,0,0,0.5);
+            padding: 10px;
+            border-radius: 50%;
+            cursor: pointer;
+        }
+    </style>
+</head>
+<body class="p-4 md:p-6">
+
+    <!-- Sound Control Overlay -->
+    <div class="sound-toggle" onclick="toggleMute()" id="mute-btn" title="كتم/تشغيل الصوت">
+        <span id="sound-icon" class="text-2xl">🔊</span>
+    </div>
+
+    <!-- Header Section -->
+    <header class="text-center mb-6">
+        <h1 class="text-3xl md:text-5xl font-bold mb-2 text-yellow-400 drop-shadow-lg">🏆 دوري أبطال الحرارة 🏆</h1>
+        <p class="text-lg opacity-80 font-bold text-blue-200">اختر موضوعك وتحدى الفرق الأخرى</p>
+    </header>
+
+    <!-- Score Board - 4 Teams -->
+    <div class="max-w-6xl mx-auto grid grid-cols-2 md:grid-cols-4 gap-3 mb-6">
+        <div id="team-box-0" class="score-card bg-orange-600 p-3 rounded-2xl text-center border-orange-400 transition-all duration-300">
+            <h2 class="text-sm md:text-lg font-bold">الإشعاع ☀️</h2>
+            <div id="score0" class="text-3xl md:text-4xl font-black mt-1">0</div>
+        </div>
+        <div id="team-box-1" class="score-card bg-blue-600 p-3 rounded-2xl text-center border-blue-400 transition-all duration-300">
+            <h2 class="text-sm md:text-lg font-bold">الحمل 🌪️</h2>
+            <div id="score1" class="text-3xl md:text-4xl font-black mt-1">0</div>
+        </div>
+        <div id="team-box-2" class="score-card bg-red-600 p-3 rounded-2xl text-center border-red-400 transition-all duration-300">
+            <h2 class="text-sm md:text-lg font-bold">التوصيل 🌡️</h2>
+            <div id="score2" class="text-3xl md:text-4xl font-black mt-1">0</div>
+        </div>
+        <div id="team-box-3" class="score-card bg-green-600 p-3 rounded-2xl text-center border-green-400 transition-all duration-300">
+            <h2 class="text-sm md:text-lg font-bold">العزل 🏠</h2>
+            <div id="score3" class="text-3xl md:text-4xl font-black mt-1">0</div>
+        </div>
+    </div>
+
+    <!-- Main Game Container -->
+    <main id="game-container" class="max-w-5xl mx-auto bg-white/10 backdrop-blur-md p-6 rounded-3xl border border-white/20">
+        
+        <!-- Start Screen -->
+        <div id="start-screen" class="text-center py-8">
+            <div class="flex justify-center gap-4 text-5xl mb-6">☀️ 🌪️ 🌡️ 🏠</div>
+            <h3 class="text-3xl font-bold mb-6">أهلاً بكم في تحدي التطبيقات الحرارية!</h3>
+            <button onclick="playSound('transition'); showCategories();" class="bg-yellow-400 hover:bg-yellow-500 text-blue-900 font-bold py-4 px-12 rounded-full text-2xl shadow-2xl transition-all">ابدأ التحدي</button>
+        </div>
+
+        <!-- Category Selection Screen -->
+        <div id="category-screen" class="hidden">
+            <div class="flex flex-col md:flex-row justify-between items-center mb-6 gap-4">
+                <span id="nav-turn-indicator" class="px-6 py-2 rounded-full font-bold shadow-lg text-lg text-white"></span>
+                <h3 class="text-2xl font-bold text-yellow-300">اختر المجموعة:</h3>
+            </div>
+            <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">
+                <div id="cat-0" onclick="playSound('click'); selectCategory(0);" class="category-item bg-white/5 p-6 rounded-2xl text-center border-2 border-white/10">
+                    <span class="text-4xl">💨</span>
+                    <h4 class="text-xl font-bold mt-2">مجفف اليدين</h4>
+                    <p id="prog-0" class="text-xs mt-2 opacity-60">الأسئلة: 0/4</p>
+                </div>
+                <div id="cat-1" onclick="playSound('click'); selectCategory(1);" class="category-item bg-white/5 p-6 rounded-2xl text-center border-2 border-white/10">
+                    <span class="text-4xl">❄️</span>
+                    <h4 class="text-xl font-bold mt-2">مكيف الهواء</h4>
+                    <p id="prog-1" class="text-xs mt-2 opacity-60">الأسئلة: 0/4</p>
+                </div>
+                <div id="cat-2" onclick="playSound('click'); selectCategory(2);" class="category-item bg-white/5 p-6 rounded-2xl text-center border-2 border-white/10">
+                    <span class="text-4xl">🌡️</span>
+                    <h4 class="text-xl font-bold mt-2">المشع الحراري</h4>
+                    <p id="prog-2" class="text-xs mt-2 opacity-60">الأسئلة: 0/4</p>
+                </div>
+                <div id="cat-3" onclick="playSound('click'); selectCategory(3);" class="category-item bg-white/5 p-6 rounded-2xl text-center border-2 border-white/10">
+                    <span class="text-4xl">🏠</span>
+                    <h4 class="text-xl font-bold mt-2">العزل الحراري</h4>
+                    <p id="prog-3" class="text-xs mt-2 opacity-60">الأسئلة: 0/4</p>
+                </div>
+            </div>
+        </div>
+
+        <!-- Question Screen -->
+        <div id="question-screen" class="hidden">
+            <div class="flex justify-between items-center mb-6">
+                <span id="turn-indicator" class="px-6 py-2 rounded-full font-bold shadow-lg text-lg text-white"></span>
+                <button onclick="playSound('transition'); showCategories();" class="bg-white/10 hover:bg-white/20 px-4 py-1 rounded-lg text-sm border border-white/20">تغيير المجموعة ↩</button>
+            </div>
+            <div class="text-center mb-2">
+                <span id="q-number-display" class="text-yellow-300 font-bold bg-black/20 px-3 py-1 rounded-full text-sm"></span>
+            </div>
+            <h2 id="question-text" class="text-2xl md:text-3xl font-bold mb-8 leading-relaxed text-center min-h-[100px]"></h2>
+            <div id="options-container" class="grid grid-cols-1 md:grid-cols-2 gap-4"></div>
+        </div>
+
+        <!-- Final Screen -->
+        <div id="final-screen" class="hidden text-center py-12">
+            <h2 class="text-5xl font-bold mb-6 text-yellow-400">📊 الترتيب النهائي</h2>
+            <div id="winner-list" class="space-y-4 mb-8 max-w-md mx-auto"></div>
+            <button onclick="location.reload()" class="bg-white text-blue-900 font-bold py-3 px-8 rounded-full text-xl shadow-lg">إعادة اللعب</button>
+        </div>
+    </main>
+
+    <!-- Feedback Modal -->
+    <div id="feedback-modal" class="feedback-modal">
+        <div class="bg-white text-blue-900 p-8 rounded-3xl text-center max-w-sm mx-auto shadow-2xl">
+            <div id="feedback-icon" class="text-7xl mb-4"></div>
+            <h2 id="feedback-title" class="text-3xl font-bold mb-2"></h2>
+            <p id="feedback-msg" class="text-lg mb-6 leading-relaxed"></p>
+            <button onclick="playSound('transition'); closeFeedback();" class="bg-blue-600 text-white font-bold py-3 px-8 rounded-full w-full text-xl shadow-md">العودة للاختيار</button>
+        </div>
+    </div>
+
+    <script>
+        // --- Audio Assets (Synthesized using Oscillator and Noise for Reliability) ---
+        let audioMuted = false;
+        const audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+
+        function playSound(type) {
+            if (audioMuted) return;
+            if (audioCtx.state === 'suspended') audioCtx.resume();
+
+            const osc = audioCtx.createOscillator();
+            const gain = audioCtx.createGain();
+            osc.connect(gain);
+            gain.connect(audioCtx.destination);
+
+            const now = audioCtx.currentTime;
+
+            if (type === 'yay') {
+                // Correct Answer - "Yay" like high tone
+                osc.type = 'sine';
+                osc.frequency.setValueAtTime(440, now);
+                osc.frequency.exponentialRampToValueAtTime(880, now + 0.1);
+                osc.frequency.exponentialRampToValueAtTime(1320, now + 0.3);
+                gain.gain.setValueAtTime(0.3, now);
+                gain.gain.exponentialRampToValueAtTime(0.01, now + 0.5);
+                osc.start();
+                osc.stop(now + 0.5);
+            } else if (type === 'wooo') {
+                // Wrong Answer - "Wooo" downward low tone
+                osc.type = 'triangle';
+                osc.frequency.setValueAtTime(300, now);
+                osc.frequency.exponentialRampToValueAtTime(100, now + 0.5);
+                gain.gain.setValueAtTime(0.3, now);
+                gain.gain.exponentialRampToValueAtTime(0.01, now + 0.6);
+                osc.start();
+                osc.stop(now + 0.6);
+            } else if (type === 'transition') {
+                // Button click or screen change
+                osc.type = 'square';
+                osc.frequency.setValueAtTime(600, now);
+                osc.frequency.exponentialRampToValueAtTime(800, now + 0.05);
+                gain.gain.setValueAtTime(0.1, now);
+                gain.gain.exponentialRampToValueAtTime(0.01, now + 0.1);
+                osc.start();
+                osc.stop(now + 0.1);
+            } else if (type === 'click') {
+                osc.type = 'sine';
+                osc.frequency.setValueAtTime(1000, now);
+                gain.gain.setValueAtTime(0.05, now);
+                gain.gain.exponentialRampToValueAtTime(0.01, now + 0.05);
+                osc.start();
+                osc.stop(now + 0.05);
+            }
+        }
+
+        function toggleMute() {
+            audioMuted = !audioMuted;
+            document.getElementById('sound-icon').innerText = audioMuted ? "🔇" : "🔊";
+        }
+
+        const questionGroups = [
+            [
+                { q: "ما المبدأ الذي يعمل عليه مُجفف اليدين؟", options: ["تبريد اليدين", "زيادة تبخر الماء بالهواء الساخن", "امتصاص الرطوبة بالليزر", "تحويل الماء لثلج"], correct: 1, info: "يسخن الهواء ويدفعه نحو اليدين لزيادة تبخر الماء." },
+                { q: "الهواء الساخن في المجفف يُسخن قطرات الماء بـ:", options: ["التوصيل", "الحمل الحراري", "الإشعاع", "الاحتكاك"], correct: 1, info: "الهواء الساخن المتحرك ينقل الحرارة للقطرات عن طريق الحمل." },
+                { q: "تحدث عملية جفاف اليدين في المجفف بسبب:", options: ["التجمد", "التبخر السريع", "التكثف", "الانصهار"], correct: 1, info: "الحرارة تسرع عملية التبخر مما يؤدي لجفاف اليدين." },
+                { q: "مجفف اليدين يحول الهواء البارد إلى ساخن ثم يدفعه بـ:", options: ["مروحة كهربائية", "ضغط الماء", "المغناطيس", "الجاذبية"], correct: 0, info: "المروحة تدفع الهواء الساخن الذي يسخن القطرات بالحمل." }
+            ],
+            [
+                { q: "لماذا يُدفع الهواء البارد من المكيف نحو الأسفل؟", options: ["لأن كثافته عالية فيهبط", "لأن المروحة مكسورة", "لأنه أخف من الهواء الساخن", "لإبعاد الغبار"], correct: 0, info: "الهواء البارد أثقل (أكثر كثافة) فيهبط للأسفل طبيعياً." },
+                { q: "الهواء الساخن في الغرفة يرتفع للأعلى لأن:", options: ["وزنه ثقيل", "كثافته قليلة", "المكيف يطرده", "بسبب الجاذبية"], correct: 1, info: "الهواء الساخن أقل كثافة دائماً فيرتفع للأعلى." },
+                { q: "تتكون في الغرفة تيارات '...' طبيعية بسبب المكيف:", options: ["توصيل", "حمل", "إشعاع", "كهرباء"], correct: 1, info: "صعود الساخن وهبوط البارد يشكل دورة حمل طبيعية." },
+                { q: "ما هي وظيفة المكيف في فصل الشتاء (وضع التدفئة)؟", options: ["تبريد الغرفة", "تسخين الهواء البارد ودفعه", "امتصاص الأكسجين", "زيادة الرطوبة"], correct: 1, info: "يسحب الهواء البارد من الغرفة، يسخنه ثم يعيده للغرفة لتدفئتها." }
+            ],
+            [
+                { q: "يسخن جسم المشع الحراري نفسه أولاً بطريقة:", options: ["الإشعاع", "الحمل", "التوصيل", "التبخر"], correct: 2, info: "تلامس الأنابيب مع الماء الساخن يؤدي لانتقال الحرارة بالتوصيل لجسم المشع." },
+                { q: "تنتقل الحرارة من المشع للهواء المحيط به بـ:", options: ["التوصيل فقط", "الإشعاع", "التبخر", "التجمد"], correct: 1, info: "السطح الساخن للمشع يبعث حرارة بالإشعاع للهواء المحيط." },
+                { q: "يرتفع الهواء الساخن فوق المشع الحراري بسبب:", options: ["زيادة كثافته", "نقصان كثافته", "قوة المروحة", "دفع الماء"], correct: 1, info: "عندما يسخن الهواء تتمدد جزيئاته وتقل كثافته فيرتفع للأعلى." },
+                { q: "تستمر عملية التدفئة بالمشع الحراري حتى:", options: ["ينتشر الهواء الساخن في الغرفة", "يتجمد الماء", "ينطفئ الضوء", "يسقط الهواء الساخن"], correct: 0, info: "تيارات الحمل تضمن توزيع الدفء في أنحاء الغرفة." }
+            ],
+            [
+                { q: "ما هو 'العزل الحراري'؟", options: ["زيادة انتقال الحرارة", "تقليل انتقال الحرارة", "توليد الحرارة", "قياس الحرارة"], correct: 1, info: "العزل الحراري هو تقليل انتقال الحرارة بين الأجسام." },
+                { q: "من أمثلة المواد العازلة المستخدمة في المباني:", options: ["الحديد", "النحاس", "الصوف الصخري", "الألمنيوم"], correct: 2, info: "الصوف الصخري مادة عازلة تمنع تسرب الحرارة." },
+                { q: "يُستخدم العزل في الصيف لمنع تسرب الحرارة من:", options: ["داخل البيت للخارج", "خارج البيت للداخل", "الأرض للسقف", "المكيف للأنابيب"], correct: 1, info: "في الصيف يمنع دخول الحرارة الخارجية ليبقى البيت معتدلاً." },
+                { q: "تغليف أنابيب المياه الخارجية يحميها من:", options: ["الصدأ فقط", "التجمد والتحطم", "السرقة", "زيادة الضغط"], correct: 1, info: "العزل يمنع فقدان الحرارة مما يحمي الماء من التجمد الذي يكسر الأنابيب." }
+            ]
+        ];
+
+        let scores = [0, 0, 0, 0];
+        let currentTurn = 0; 
+        let currentCategory = null;
+        let groupProgress = [0, 0, 0, 0]; 
+        const teamNames = ["الإشعاع ☀️", "الحمل 🌪️", "التوصيل 🌡️", "العزل 🏠"];
+        const teamColors = ["bg-orange-500", "bg-blue-500", "bg-red-500", "bg-green-500"];
+
+        function updateTurnUI() {
+            for(let i=0; i<4; i++) {
+                const box = document.getElementById(`team-box-${i}`);
+                if(box) {
+                    if(i === currentTurn) box.classList.add('active-turn');
+                    else box.classList.remove('active-turn');
+                }
+            }
+            
+            const indicators = ['turn-indicator', 'nav-turn-indicator'];
+            indicators.forEach(id => {
+                const el = document.getElementById(id);
+                if(el) {
+                    el.innerText = `دور فريق: ${teamNames[currentTurn]}`;
+                    el.className = `${teamColors[currentTurn]} px-6 py-2 rounded-full font-bold shadow-lg text-lg text-white`;
+                }
+            });
+        }
+
+        function showCategories() {
+            document.getElementById('start-screen').classList.add('hidden');
+            document.getElementById('question-screen').classList.add('hidden');
+            document.getElementById('category-screen').classList.remove('hidden');
+            
+            for(let i=0; i<4; i++) {
+                const p = document.getElementById(`prog-${i}`);
+                const card = document.getElementById(`cat-${i}`);
+                if(p) p.innerText = `الأسئلة: ${groupProgress[i]}/4`;
+                if(card && groupProgress[i] >= 4) {
+                    card.classList.add('disabled');
+                    card.onclick = null;
+                }
+            }
+            updateTurnUI();
+        }
+
+        function selectCategory(index) {
+            if(groupProgress[index] >= 4) return;
+            currentCategory = index;
+            document.getElementById('category-screen').classList.add('hidden');
+            document.getElementById('question-screen').classList.remove('hidden');
+            showQuestion();
+        }
+
+        function showQuestion() {
+            const qIdx = groupProgress[currentCategory];
+            const q = questionGroups[currentCategory][qIdx];
+            
+            const textEl = document.getElementById('question-text');
+            const numEl = document.getElementById('q-number-display');
+            
+            if(textEl) textEl.innerText = q.q;
+            if(numEl) numEl.innerText = `السؤال رقم ${qIdx + 1} من 4`;
+            
+            const container = document.getElementById('options-container');
+            if(container) {
+                container.innerHTML = '';
+                q.options.forEach((opt, i) => {
+                    const btn = document.createElement('button');
+                    btn.className = "bg-white/10 hover:bg-white/30 p-5 rounded-2xl text-xl font-bold card-anim text-right border border-white/20";
+                    btn.innerText = `${i + 1}. ${opt}`;
+                    btn.onclick = () => checkAnswer(i);
+                    container.appendChild(btn);
+                });
+            }
+            updateTurnUI();
+        }
+
+        function checkAnswer(selectedIdx) {
+            const qIdx = groupProgress[currentCategory];
+            const q = questionGroups[currentCategory][qIdx];
+            const isCorrect = selectedIdx === q.correct;
+            
+            if(isCorrect) {
+                playSound('yay');
+                scores[currentTurn] += 10;
+                const scoreEl = document.getElementById(`score${currentTurn}`);
+                if(scoreEl) scoreEl.innerText = scores[currentTurn];
+                showFeedback(true, q.info);
+            } else {
+                playSound('wooo');
+                showFeedback(false, `للأسف! الإجابة هي: ${q.options[q.correct]}`);
+            }
+            groupProgress[currentCategory]++;
+        }
+
+        function showFeedback(correct, msg) {
+            const modal = document.getElementById('feedback-modal');
+            const icon = document.getElementById('feedback-icon');
+            const title = document.getElementById('feedback-title');
+            const msgEl = document.getElementById('feedback-msg');
+            
+            if(icon) icon.innerText = correct ? "🌟" : "💡";
+            if(title) title.innerText = correct ? "إجابة عبقرية!" : "تعلم للمرة القادمة";
+            if(msgEl) msgEl.innerText = msg;
+            if(modal) modal.style.display = 'flex';
+        }
+
+        function closeFeedback() {
+            const modal = document.getElementById('feedback-modal');
+            if(modal) modal.style.display = 'none';
+            currentTurn = (currentTurn + 1) % 4;
+
+            const totalAnswered = groupProgress.reduce((a, b) => a + b, 0);
+            if(totalAnswered >= 16) {
+                playSound('yay');
+                showFinal();
+            } else {
+                showCategories();
+            }
+        }
+
+        function showFinal() {
+            document.getElementById('question-screen').classList.add('hidden');
+            document.getElementById('category-screen').classList.add('hidden');
+            const final = document.getElementById('final-screen');
+            if(final) final.classList.remove('hidden');
+            
+            const list = document.getElementById('winner-list');
+            if(list) {
+                list.innerHTML = '';
+                const sorted = teamNames.map((name, i) => ({name, score: scores[i]}))
+                                        .sort((a,b) => b.score - a.score);
+                sorted.forEach((team, i) => {
+                    const item = document.createElement('div');
+                    item.className = `p-4 rounded-xl flex justify-between items-center ${i === 0 ? 'bg-yellow-500 text-blue-900 scale-110 shadow-xl' : 'bg-white/10'}`;
+                    item.innerHTML = `<span class="text-xl font-bold">${i+1}. فريق ${team.name}</span> <span class="text-2xl font-black">${team.score}</span>`;
+                    list.appendChild(item);
+                });
+            }
+        }
+    </script>
+</body>
+</html>
